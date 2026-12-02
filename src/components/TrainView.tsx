@@ -11,7 +11,11 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { EXERCISES_CATALOG, type Exercise } from '../data/exercises'
-import { generateRoutines, resolveGeminiApiKey } from '../services/routineGenerator'
+import {
+  generateRoutines,
+  getTrainingContextHint,
+  resolveGeminiApiKey,
+} from '../services/routineGenerator'
 import type { AppData, EnergyLevel, GeneratedRoutine } from '../types'
 import { ExerciseGuideModal } from './ExerciseGuideModal'
 import { StickAnimation } from './StickAnimation'
@@ -54,6 +58,10 @@ export function TrainView({ appData, onGoToProfile, onStartRoutine }: TrainViewP
 
   const hasApiKey = resolveGeminiApiKey(appData).length > 0
   const activeEquipmentCount = appData.equipment.filter((e) => e.enabled).length
+  const contextHint = useMemo(
+    () => getTrainingContextHint(appData.history),
+    [appData.history]
+  )
 
   const handleGenerate = async () => {
     setLoading(true)
@@ -119,6 +127,12 @@ export function TrainView({ appData, onGoToProfile, onStartRoutine }: TrainViewP
           >
             ¿Querés rutinas con IA? Pegá tu clave de Gemini en Perfil →
           </button>
+        )}
+
+        {contextHint && (
+          <p className="mt-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300">
+            {contextHint}
+          </p>
         )}
       </div>
 

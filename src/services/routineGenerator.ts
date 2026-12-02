@@ -1,5 +1,17 @@
-import { EXERCISES_CATALOG, type Exercise } from '../data/exercises'
-import type { AppData, EnergyLevel, GeneratedRoutine, RoutineBlock, RoutineStep } from '../types'
+import {
+  CATEGORY_LABELS,
+  EXERCISES_CATALOG,
+  type Exercise,
+  type ExerciseCategory,
+} from '../data/exercises'
+import type {
+  AppData,
+  EnergyLevel,
+  GeneratedRoutine,
+  RoutineBlock,
+  RoutineStep,
+  WorkoutSession,
+} from '../types'
 
 interface GenerateParams {
   appData: AppData
@@ -24,6 +36,66 @@ function estimateCalories(weightKg: number, durationMinutes: number, energy: Ene
   const factor = energy === 'alta' ? 7.2 : energy === 'media' ? 5.8 : 4.3
   const weightScale = Math.max(0.75, Math.min(1.4, weightKg / 75))
   return Math.round(durationMinutes * factor * weightScale)
+}
+
+const ALL_CATEGORIES: ExerciseCategory[] = ['cardio_flow', 'core', 'upper', 'lower', 'mobility']
+
+function formatRelativeDay(dateIso: string): { label: string; daysAgo: number } {
+  const sessionDate = new Date(dateIso)
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const startOfSession = new Date(
+    sessionDate.getFullYear(),
+    sessionDate.getMonth(),
+    sessionDate.getDate()
+  ).getTime()
+  const daysAgo = Math.max(0, Math.round((startOfToday - startOfSession) / (24 * 60 * 60 * 1000)))
+  if (daysAgo === 0) return { label: 'hoy', daysAgo }
+  if (daysAgo === 1) return { label: 'ayer', daysAgo }
+  return { label: `hace ${daysAgo} días`, daysAgo }
+}
+
+function analyzeRecentHistory(history: WorkoutSession[]) {
+  const recent = [...history]
+    .sort((a, b) => new Date(b.dateIso).getTime() - new Date(a.dateIso).getTime())
+    .slice(0, 5)
+    .map((session) => ({
+      session,
+      ...formatRelativeDay(session.dateIso),
+    }))
+    .filter((item) => item.daysAgo <= 7)
+
+  const recent48hCategories = new Set<ExerciseCategory>()
+  for (const item of recent) {
+    if (item.daysAgo <= 1) {
+      for (const cat of item.session.categories) {
+        recent48hCategories.add(cat)
+      }
+    }
+  }
+
+  const restedCategories = ALL_CATEGORIES.filter((cat) => !recent48hCategories.has(cat))
+  return { recent, recent48hCategories, restedCategories }
+}
+
+/** Devuelve un resumen breve para mostrar en Entrenar qué se hizo recientemente y qué priorizar hoy. */
+export function getTrainingContextHint(history: WorkoutSession[]): string | null {
+  const { recent, restedCategories } = analyzeRecentHistory(history)
+  if (recent.length === 0) return null
+
+  const latest = recent[0]
+  const latestZones = latest.session.categories.map((c) => CATEGORY_LABELS[c]).join(', ')
+  const zonesText = latestZones || 'trabajo general'
+
+  if (restedCategories.length > 0) {
+    const suggested = restedCategories
+      .slice(0, 2)
+      .map((c) => CATEGORY_LABELS[c])
+      .join(' o ')
+    return `Última sesión (${latest.label}): ${latest.session.title} (${zonesText}). Hoy conviene priorizar: ${suggested}.`
+  }
+
+  return `Última sesión (${latest.label}): ${latest.session.title} (${zonesText}). Hoy conviene priorizar Movilidad o ritmo suave para recuperar.`
 }
 
 export function resolveGeminiApiKey(appData: AppData): string {
@@ -84,13 +156,28 @@ async function fetchGeminiRoutines(
     equipment: e.equipmentLabel,
   }))
 
+  const { recent, restedCategories } = analyzeRecentHistory(appData.history)
+  const historyBlock =
+    recent.length > 0
+      ? `\nHistorial reciente de entrenamiento:\n${recent
+          .map((item) => {
+            const zones = item.session.categories.map((c) => CATEGORY_LABELS[c]).join(', ')
+            return `- ${item.label}: "${item.session.title}" (${item.session.durationMinutes} min, esfuerzo ${item.session.effortRating}/5, zonas: ${zones || 'general'})`
+          })
+          .join('\n')}\n- Zonas más descansadas para priorizar hoy: ${
+          restedCategories.length > 0
+            ? restedCategories.map((c) => CATEGORY_LABELS[c]).join(', ')
+            : 'Movilidad y recuperación suave (trabajó casi todas las zonas en las últimas 48h)'
+        }\nRegla de rotación: tené en cuenta lo que el usuario entrenó ayer y en los últimos días para NO repetir la misma rutina ni sobrecargar las mismas zonas seguidas. Priorizá las zonas descansadas y explicá brevemente en el summary cómo complementa lo anterior.`
+      : '\nHistorial reciente: el usuario recién empieza o no registró sesiones recientes.'
+
   const prompt = `Sos entrenador de calistenia asiática en casa. Hablá en español rioplatense/cotidiano, claro y sin tecnicismos.
 Datos del usuario:
 - Peso: ${appData.profile.weightKg} kg, Altura: ${appData.profile.heightCm} cm, Edad: ${appData.profile.age}
 - Nivel: ${appData.profile.level}, Objetivo: ${appData.profile.goal}
 - Molestias a cuidar: ${appData.profile.discomforts || 'ninguna'}
 - Energía hoy: ${energy}
-- Duración total exacta deseada: ${durationMinutes} minutos.
+- Duración total exacta deseada: ${durationMinutes} minutos.${historyBlock}
 
 Catálogo permitido (SOLO podés usar estos exerciseId exactos):
 ${JSON.stringify(catalogForPrompt)}
@@ -297,42 +384,66 @@ export function generateOfflineRoutines({
 }: GenerateParams): GeneratedRoutine[] {
   const available = getAvailableExercises(appData)
   const calories = estimateCalories(appData.profile.weightKg, durationMinutes, energy)
+  const { recent48hCategories, restedCategories } = analyzeRecentHistory(appData.history)
 
-  return [
+  const options: Array<{
+    primary: 'cardio_flow' | 'upper' | 'mobility'
+    routine: GeneratedRoutine
+  }> = [
     {
-      id: `offline_flow_${Date.now()}`,
-      title: 'Flujo Asiático Quemagrasa',
-      focus: 'Cintura, core y ritmo continuo',
-      durationMinutes,
-      estimatedCalories: calories,
-      source: 'offline',
-      summary:
-        'Circuito dinámico con descansos cortos para mantener las pulsaciones altas y activar el abdomen.',
-      steps: buildScaledSteps(available, durationMinutes, energy, 'cardio_flow'),
+      primary: 'cardio_flow',
+      routine: {
+        id: `offline_flow_${Date.now()}`,
+        title: 'Flujo Asiático Quemagrasa',
+        focus: 'Cintura, core y ritmo continuo',
+        durationMinutes,
+        estimatedCalories: calories,
+        source: 'offline',
+        summary:
+          'Circuito dinámico con descansos cortos para mantener las pulsaciones altas y activar el abdomen.',
+        steps: buildScaledSteps(available, durationMinutes, energy, 'cardio_flow'),
+      },
     },
     {
-      id: `offline_strength_${Date.now()}`,
-      title: 'Tonicidad y Postura en Casa',
-      focus: 'Fuerza equilibrada con tu equipo',
-      durationMinutes,
-      estimatedCalories: Math.round(calories * 0.92),
-      source: 'offline',
-      summary:
-        'Combina tus elementos disponibles para tonificar brazos, espalda y piernas con control.',
-      steps: buildScaledSteps(available, durationMinutes, energy, 'upper'),
+      primary: 'upper',
+      routine: {
+        id: `offline_strength_${Date.now()}`,
+        title: 'Tonicidad y Postura en Casa',
+        focus: 'Fuerza equilibrada con tu equipo',
+        durationMinutes,
+        estimatedCalories: Math.round(calories * 0.92),
+        source: 'offline',
+        summary:
+          'Combina tus elementos disponibles para tonificar brazos, espalda y piernas con control.',
+        steps: buildScaledSteps(available, durationMinutes, energy, 'upper'),
+      },
     },
     {
-      id: `offline_mobility_${Date.now()}`,
-      title: 'Control Suave y Movilidad',
-      focus: 'Postura, respiración y bajo impacto',
-      durationMinutes,
-      estimatedCalories: Math.round(calories * 0.78),
-      source: 'offline',
-      summary:
-        'Ideal para cuidar articulaciones, soltar tensión de espalda y trabajar el centro sin prisa.',
-      steps: buildScaledSteps(available, durationMinutes, energy, 'mobility'),
+      primary: 'mobility',
+      routine: {
+        id: `offline_mobility_${Date.now()}`,
+        title: 'Control Suave y Movilidad',
+        focus: 'Postura, respiración y bajo impacto',
+        durationMinutes,
+        estimatedCalories: Math.round(calories * 0.78),
+        source: 'offline',
+        summary:
+          'Ideal para cuidar articulaciones, soltar tensión de espalda y trabajar el centro sin prisa.',
+        steps: buildScaledSteps(available, durationMinutes, energy, 'mobility'),
+      },
     },
   ]
+
+  // Si hubo sesiones en las últimas 48h, ponemos primero las opciones con zonas descansadas
+  if (recent48hCategories.size > 0) {
+    options.sort((a, b) => {
+      const aRested = restedCategories.includes(a.primary) ? 0 : 1
+      const bRested = restedCategories.includes(b.primary) ? 0 : 1
+      return aRested - bRested
+    })
+  }
+
+  return options.map((o) => o.routine)
 }
 
 function buildScaledSteps(
