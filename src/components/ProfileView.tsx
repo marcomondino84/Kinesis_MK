@@ -40,6 +40,61 @@ const LEVEL_OPTIONS: { value: FitnessLevel; label: string }[] = [
   { value: 'avanzado', label: 'Avanzado' },
 ]
 
+interface NumericProfileInputProps {
+  label: string
+  value: number
+  min: number
+  max: number
+  step?: string
+  inputMode: 'decimal' | 'numeric'
+  placeholder: string
+  onCommit: (next: number) => void
+}
+
+/** Campo numérico que permite borrar por completo el valor mientras se edita sin anteponer ceros. */
+function NumericProfileInput({
+  label,
+  value,
+  min,
+  max,
+  step,
+  inputMode,
+  placeholder,
+  onCommit,
+}: NumericProfileInputProps) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const displayValue = draft !== null ? draft : value > 0 ? String(value) : ''
+
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-400">
+        {label}
+      </label>
+      <input
+        type="number"
+        inputMode={inputMode}
+        step={step}
+        min={min}
+        max={max}
+        placeholder={placeholder}
+        value={displayValue}
+        onFocus={() => setDraft(value > 0 ? String(value) : '')}
+        onChange={(e) => {
+          const raw = e.target.value
+          setDraft(raw)
+          if (raw.trim() === '') return
+          const parsed = Number(raw)
+          if (Number.isFinite(parsed) && parsed > 0) {
+            onCommit(parsed)
+          }
+        }}
+        onBlur={() => setDraft(null)}
+        className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:focus:border-neutral-200"
+      />
+    </div>
+  )
+}
+
 export function ProfileView({ data, onChange }: ProfileViewProps) {
   const [showKey, setShowKey] = useState(false)
   const [newEquipName, setNewEquipName] = useState('')
@@ -156,47 +211,34 @@ export function ProfileView({ data, onChange }: ProfileViewProps) {
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Peso (kg)
-              </label>
-              <input
-                type="number"
-                min={30}
-                max={250}
-                value={data.profile.weightKg}
-                onChange={(e) => updateProfile('weightKg', Number(e.target.value) || 0)}
-                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:focus:border-neutral-200"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Altura (cm)
-              </label>
-              <input
-                type="number"
-                min={120}
-                max={230}
-                value={data.profile.heightCm}
-                onChange={(e) => updateProfile('heightCm', Number(e.target.value) || 0)}
-                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:focus:border-neutral-200"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Edad
-              </label>
-              <input
-                type="number"
-                min={14}
-                max={99}
-                value={data.profile.age}
-                onChange={(e) => updateProfile('age', Number(e.target.value) || 0)}
-                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:focus:border-neutral-200"
-              />
-            </div>
+            <NumericProfileInput
+              label="Peso (kg)"
+              value={data.profile.weightKg}
+              min={30}
+              max={250}
+              step="0.1"
+              inputMode="decimal"
+              placeholder="75"
+              onCommit={(next) => updateProfile('weightKg', next)}
+            />
+            <NumericProfileInput
+              label="Altura (cm)"
+              value={data.profile.heightCm}
+              min={120}
+              max={230}
+              inputMode="numeric"
+              placeholder="175"
+              onCommit={(next) => updateProfile('heightCm', Math.round(next))}
+            />
+            <NumericProfileInput
+              label="Edad"
+              value={data.profile.age}
+              min={14}
+              max={99}
+              inputMode="numeric"
+              placeholder="35"
+              onCommit={(next) => updateProfile('age', Math.round(next))}
+            />
           </div>
 
           <div>
