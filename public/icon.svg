@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0a0a0a" />
+  <circle cx="256" cy="128" r="34" stroke="#fafafa" stroke-width="22" />
+  <path
+    d="M256 164 L256 286 M152 214 L256 196 L360 214 M256 286 L184 396 M256 286 L328 396"
+    stroke="#fafafa"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <text
+    x="256"
+    y="462"
+    text-anchor="middle"
+    fill="#fafafa"
+    font-family="system-ui, -apple-system, sans-serif"
+    font-size="44"
+    font-weight="700"
+    letter-spacing="6"
+  >
+    MK
+  </text>
+</svg>

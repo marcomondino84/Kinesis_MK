@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Animaciones lineales minimalistas en bucle para los ejercicios */
+@keyframes waistTwist {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes marchStep {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+
+@keyframes marchOpposite {
+  0%, 100% { transform: translateY(-8px); }
+  50% { transform: translateY(0); }
+}
+
+@keyframes squatMotion {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(15px); }
+}
+
+@keyframes pushupMotion {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(5px, 7px) rotate(8deg); }
+}
+
+@keyframes dipMotion {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(12px); }
+}
+
+@keyframes plankPulse {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes climberDrive {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(14px); }
+}
+
+@keyframes kneeRaise {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-38deg); }
+}
+
+@keyframes pullMotion {
+  0%, 100% { transform: translateY(7px); }
+  50% { transform: translateY(-9px); }
+}
+
+@keyframes rowPull {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(11px); }
+}
+
+@keyframes pullApart {
+  0%, 100% { transform: scaleX(0.68); }
+  50% { transform: scaleX(1.06); }
+}
+
+@keyframes pressUp {
+  0%, 100% { transform: translateY(5px); }
+  50% { transform: translateY(-13px); }
+}
+
+@keyframes spineWave {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.76) translateY(8px); }
+}
+
+.anim-waist {
+  animation: waistTwist 1.2s ease-in-out infinite;
+}
+
+.anim-arms-march {
+  animation: marchStep 0.9s ease-in-out infinite;
+}
+
+.anim-leg-left {
+  animation: marchStep 0.9s ease-in-out infinite;
+}
+
+.anim-leg-right {
+  animation: marchOpposite 0.9s ease-in-out infinite;
+}
+
+.anim-squat {
+  animation: squatMotion 2.2s ease-in-out infinite;
+}
+
+.anim-pushup {
+  transform-origin: 24px 92px;
+  animation: pushupMotion 2s ease-in-out infinite;
+}
+
+.anim-dip {
+  animation: dipMotion 2s ease-in-out infinite;
+}
+
+.anim-plank {
+  animation: plankPulse 2.4s ease-in-out infinite;
+}
+
+.anim-climber {
+  animation: climberDrive 1.1s ease-in-out infinite;
+}
+
+.anim-knee-up {
+  transform-origin: 60px 68px;
+  animation: kneeRaise 1.8s ease-in-out infinite;
+}
+
+.anim-pull {
+  animation: pullMotion 2.2s ease-in-out infinite;
+}
+
+.anim-row-arm {
+  animation: rowPull 1.8s ease-in-out infinite;
+}
+
+.anim-pull-apart {
+  transform-origin: 60px 49px;
+  animation: pullApart 1.9s ease-in-out infinite;
+}
+
+.anim-press {
+  animation: pressUp 1.8s ease-in-out infinite;
+}
+
+.anim-spine {
+  transform-origin: 56px 66px;
+  animation: spineWave 2.6s ease-in-out infinite;
+}
+
+.anim-paused * {
+  animation-play-state: paused !important;
+}
